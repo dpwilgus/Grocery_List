@@ -1,0 +1,6 @@
+item_key,name,quantity,unit,perishable
+chicken-breast,Chicken breast,24,oz,true
+broccoli,Broccoli,12,oz,true
+quinoa,Dry quinoa,10,oz,false
+lemon,Lemon,2,each,true
+chickpeas,Canned chickpeas,15,oz,false

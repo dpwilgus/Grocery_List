@@ -1,0 +1,70 @@
+{
+  "demo_only": true,
+  "stores": [
+    {
+      "name": "Wegmans",
+      "provider": "catalog",
+      "location": "DEMO-LOCATION",
+      "path": "prices_demo.csv",
+      "nonperishable_only": false,
+      "rewards_percent": "2"
+    },
+    {
+      "name": "Trader Joe's",
+      "provider": "catalog",
+      "location": "DEMO-LOCATION",
+      "path": "prices_demo.csv",
+      "nonperishable_only": false,
+      "rewards_percent": "0"
+    },
+    {
+      "name": "Harris Teeter",
+      "provider": "catalog",
+      "location": "DEMO-LOCATION",
+      "path": "prices_demo.csv",
+      "nonperishable_only": false,
+      "rewards_percent": "0"
+    },
+    {
+      "name": "ALDI",
+      "provider": "catalog",
+      "location": "DEMO-LOCATION",
+      "path": "prices_demo.csv",
+      "nonperishable_only": false,
+      "rewards_percent": "0"
+    },
+    {
+      "name": "Walmart",
+      "provider": "catalog",
+      "location": "DEMO-LOCATION",
+      "path": "prices_demo.csv",
+      "nonperishable_only": false,
+      "rewards_percent": "0"
+    },
+    {
+      "name": "Target",
+      "provider": "catalog",
+      "location": "DEMO-LOCATION",
+      "path": "prices_demo.csv",
+      "nonperishable_only": false,
+      "rewards_percent": "0"
+    },
+    {
+      "name": "Amazon",
+      "provider": "catalog",
+      "location": "DEMO-LOCATION",
+      "path": "prices_demo.csv",
+      "nonperishable_only": true,
+      "rewards_percent": "0"
+    }
+  ],
+  "coupons": [
+    {
+      "store": "Harris Teeter",
+      "item_key": "chicken-breast",
+      "description": "Synthetic example coupon",
+      "fixed_per_package": "1.00",
+      "max_packages": 1
+    }
+  ]
+}
