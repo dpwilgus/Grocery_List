@@ -7,12 +7,14 @@ from pathlib import Path
 from .models import Coupon, Store, bool_value, decimal, money
 from .providers import CatalogProvider, JsonApiProvider
 from .open_prices import OpenPricesProvider
+from .azlabs import AZLabsClient, AZLabsProvider, LivePriceError
 
 
 def load_config(path: Path, *, as_of=None):
     as_of = as_of or date.today()
     raw = json.loads(path.read_text(encoding="utf-8"))
     stores, providers, errors = [], {}, []
+    live_client = None
     for entry in raw["stores"]:
         name = entry["name"].strip()
         provider_type = entry["provider"]
@@ -29,11 +31,23 @@ def load_config(path: Path, *, as_of=None):
                 providers[name] = JsonApiProvider(store, entry["endpoint"], entry.get("token_env"),
                                                   max_age_hours=entry.get("max_age_hours", 24),
                                                   delay_seconds=entry.get("delay_seconds", 1.0))
+            elif provider_type == "azlabs":
+                if entry.get("authorization_confirmed") is not True:
+                    raise LivePriceError("Live pilot disabled until source-use rights are confirmed.")
+                if live_client is None:
+                    live_client = AZLabsClient(max_requests=raw.get("live_request_cap",25))
+                providers[name] = AZLabsProvider(store, live_client, zip_code=entry["zip"],
+                    branch_id=entry.get("branch_id",""), products=entry.get("products",{}),
+                    authorization_confirmed=entry["authorization_confirmed"])
+            elif provider_type == "unconfigured":
+                errors.append(f"{name}: no authorized live source configured")
             elif provider_type == "open_prices":
                 providers[name] = OpenPricesProvider(store, entry["location_id"], entry["products"], entry["contact"],
                                                      max_age_days=entry.get("max_age_days", 14))
             else:
                 raise ValueError("Unknown provider")
+        except LivePriceError as exc:
+            errors.append(f"{name}: {exc}")
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             errors.append(f"{name}: provider configuration or catalog could not be loaded")
     if not stores or len({s.name for s in stores}) != len(stores):

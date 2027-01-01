@@ -13,7 +13,7 @@ def record(path: Path, stores, offers):
     locations = {s.name: s.location for s in stores}
     rows = [(o.store, locations[o.store], o.item_key, o.product, str(o.package_quantity),
              o.unit, o.price, int(o.available), o.observed_at, o.source)
-            for o in offers if not o.observed_only and "synthetic demo" not in o.source.casefold()]
+            for o in offers if not o.observed_only and not o.session_only and "synthetic demo" not in o.source.casefold()]
     path.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(path)) as db, db:
         db.execute("""CREATE TABLE IF NOT EXISTS price_observations (
