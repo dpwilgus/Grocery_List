@@ -41,8 +41,10 @@ class Plan:
         return self.checkout - self.rewards + self.trip_cost
 
 
-def candidate(item: Item, offer: Offer, store: Store, coupons: list[Coupon], *, allow_observed: bool = False) -> Pick | None:
-    if ((not offer.available and not (allow_observed and offer.observed_only)) or offer.item_key != item.key or offer.store != store.name
+def candidate(item: Item, offer: Offer, store: Store, coupons: list[Coupon], *, allow_observed: bool = False, allow_listed: bool = False) -> Pick | None:
+    if (offer.listed_only and not allow_listed) or (offer.observed_only and not allow_observed):
+        return None
+    if ((not offer.available and not ((allow_observed and offer.observed_only) or (allow_listed and offer.listed_only))) or offer.item_key != item.key or offer.store != store.name
             or ((store.nonperishable_only or store.name.casefold() == "amazon") and item.perishable)):
         return None
     wanted_dim, amount = scaled(item.quantity, item.unit)
@@ -65,7 +67,7 @@ def candidate(item: Item, offer: Offer, store: Store, coupons: list[Coupon], *, 
 
 
 def optimize(items: list[Item], stores: list[Store], offers: list[Offer], coupons: list[Coupon], *,
-             visit_cost: int = 0, max_stores: int | None = None, allow_observed: bool = False) -> Plan:
+             visit_cost: int = 0, max_stores: int | None = None, allow_observed: bool = False, allow_listed: bool = False) -> Plan:
     if not 1 <= len(stores) <= 12 or len({s.name for s in stores}) != len(stores):
         raise ValueError("Configure one to twelve uniquely named stores")
     if max_stores is None:
@@ -75,7 +77,7 @@ def optimize(items: list[Item], stores: list[Store], offers: list[Offer], coupon
     by_store: dict[tuple[str, str], Pick] = {}
     for item in items:
         for store in stores:
-            matches = [p for offer in offers if (p := candidate(item, offer, store, coupons, allow_observed=allow_observed)) is not None]
+            matches = [p for offer in offers if (p := candidate(item, offer, store, coupons, allow_observed=allow_observed, allow_listed=allow_listed)) is not None]
             if matches:
                 by_store[item.key, store.name] = min(matches, key=lambda p: (p.effective_cost, p.checkout, p.offer.product))
     best = None

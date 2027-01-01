@@ -1,0 +1,70 @@
+{
+  "stores": [
+    {
+      "name": "Wegmans",
+      "provider": "unconfigured",
+      "location": "REPLACE_WITH_EXACT_STORE_LOCATION",
+      "nonperishable_only": false,
+      "rewards_percent": "0",
+      "reward_name": ""
+    },
+    {
+      "name": "Trader Joe's",
+      "provider": "azlabs",
+      "location": "REPLACE_WITH_EXACT_STORE_LOCATION",
+      "nonperishable_only": false,
+      "rewards_percent": "0",
+      "reward_name": "",
+      "zip": "REPLACE_WITH_5_DIGIT_ZIP",
+      "branch_id": "",
+      "authorization_confirmed": false,
+      "products": {}
+    },
+    {
+      "name": "Harris Teeter",
+      "provider": "unconfigured",
+      "location": "REPLACE_WITH_EXACT_STORE_LOCATION",
+      "nonperishable_only": false,
+      "rewards_percent": "0",
+      "reward_name": ""
+    },
+    {
+      "name": "ALDI",
+      "provider": "unconfigured",
+      "location": "REPLACE_WITH_EXACT_STORE_LOCATION",
+      "nonperishable_only": false,
+      "rewards_percent": "0",
+      "reward_name": ""
+    },
+    {
+      "name": "Walmart",
+      "provider": "unconfigured",
+      "location": "REPLACE_WITH_EXACT_STORE_LOCATION",
+      "nonperishable_only": false,
+      "rewards_percent": "0",
+      "reward_name": ""
+    },
+    {
+      "name": "Target",
+      "provider": "azlabs",
+      "location": "REPLACE_WITH_EXACT_STORE_LOCATION",
+      "nonperishable_only": false,
+      "rewards_percent": "0",
+      "reward_name": "",
+      "zip": "REPLACE_WITH_5_DIGIT_ZIP",
+      "branch_id": "",
+      "authorization_confirmed": false,
+      "products": {}
+    },
+    {
+      "name": "Amazon",
+      "provider": "unconfigured",
+      "location": "REPLACE_WITH_EXACT_STORE_LOCATION",
+      "nonperishable_only": true,
+      "rewards_percent": "0",
+      "reward_name": ""
+    }
+  ],
+  "coupons": [],
+  "live_request_cap": 25
+}

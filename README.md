@@ -33,10 +33,17 @@ Sales tax, shipping, delivery fees, subscriptions, fuel points, price-matching a
 
 Copy the demo store config into ignored `private/` and replace example values with your own. Set `rewards_percent` per store to your applicable, verified card's rewards rate (0–100). Coupons use `store`, `item_key`, `description`, either `fixed_per_package` or `percent`, and `max_packages`. Optional `product` requires an exact package product name; `starts` and `expires` (YYYY-MM-DD) enforce dates, and `reward_name` identifies a store's chosen card program. Only one applicable coupon is used for each item; coupon availability, expiry, loyalty membership, redemption requirements, product matching and credit-card reward caps must be verified before entry. Rewards are an estimate and not money removed at checkout. Do not enter any card numbers or account credentials.
 
+## Experimental live retailer pricing (free-first)
+
+See [live pricing setup and retailer coverage](docs/live-pricing.md). The new AZ Labs pilot is a documented, shopper-initiated API connector for Target and Trader Joe's (Whole Foods is available as an optional additional free-plan store). It validates **exact** store branch, approved product ID, package size, stock state, source and freshness. Unknown-stock branch listings require the explicit `--allow-listed` flag. National/default-location prices, promotional/loyalty ambiguity, sample and stale results are excluded. Credentials and permissions are required before enabling; the checked-in template is intentionally disabled.
+
+Free tier: 250 credits per month, up to 50 per day; no card or paid plan is required for eligible stores. No automatic retries or background requests. Live price data is shown only during the active CLI session, not persisted into price history or the CSV exports. Unpriced per-store shopping lists remain available.
+
 ## Price providers
 
-A store adapter implements `search(item) -> list[Offer]`. Three adapters exist:
+A store adapter implements `search(item) -> list[Offer]`. Four adapters exist:
 
+- **azlabs**: see the [live pilot](docs/live-pricing.md) for exact branch and product approval, source-use permission, quotas and session-only pricing.
 - **catalog** reads a CSV for a named store and location. Use manual observations or authorized exported data. Set `max_age_hours` (1–168) for freshness validation and newest-per-package selection. The real-use template sets 48 hours; the synthetic demo deliberately does not expire.
 - **json_api** issues an HTTPS GET to an explicitly authorized, normalized feed, passing item_key, q and location. Optional bearer token is read from a configured environment variable, not Git. Responses must contain location, currency (USD), and offers with item_key, product, package_quantity, unit, price, available, observed_at (timezone-aware ISO datetime), and source. It bounds request size, sets a timeout and request delay, rejects redirects, ignores mismatched/stale quotes, and reports failures instead of inventing prices. Default freshness is 24 hours. It is not a drop-in adapter for arbitrary retailers.
 

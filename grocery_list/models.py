@@ -81,6 +81,8 @@ class Offer:
     observed_at: str
     source: str
     observed_only: bool = False
+    listed_only: bool = False  # fresh exact-branch listing; stock unknown
+    session_only: bool = False  # underlying prices may not be persisted
 
     def __post_init__(self):
         if not self.item_key or not self.store or not self.product or not self.source:
