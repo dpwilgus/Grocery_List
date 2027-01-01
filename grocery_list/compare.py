@@ -41,8 +41,8 @@ class Plan:
         return self.checkout - self.rewards + self.trip_cost
 
 
-def candidate(item: Item, offer: Offer, store: Store, coupons: list[Coupon]) -> Pick | None:
-    if (not offer.available or offer.item_key != item.key or offer.store != store.name
+def candidate(item: Item, offer: Offer, store: Store, coupons: list[Coupon], *, allow_observed: bool = False) -> Pick | None:
+    if ((not offer.available and not (allow_observed and offer.observed_only)) or offer.item_key != item.key or offer.store != store.name
             or ((store.nonperishable_only or store.name.casefold() == "amazon") and item.perishable)):
         return None
     wanted_dim, amount = scaled(item.quantity, item.unit)
@@ -53,7 +53,8 @@ def candidate(item: Item, offer: Offer, store: Store, coupons: list[Coupon]) -> 
     total = packages * offer.price
     possible = [(0, "")]
     for coupon in coupons:
-        if coupon.store == store.name and coupon.item_key == item.key:
+        if (coupon.store == store.name and coupon.item_key == item.key
+                and (not coupon.product or coupon.product.casefold() == offer.product.casefold())):
             discounted = min(packages, coupon.max_packages)
             per_pack = min(offer.price, coupon.fixed_cents or rounded_cents(offer.price * coupon.percent / 100))
             possible.append((discounted * per_pack, coupon.description))
@@ -64,7 +65,7 @@ def candidate(item: Item, offer: Offer, store: Store, coupons: list[Coupon]) -> 
 
 
 def optimize(items: list[Item], stores: list[Store], offers: list[Offer], coupons: list[Coupon], *,
-             visit_cost: int = 0, max_stores: int | None = None) -> Plan:
+             visit_cost: int = 0, max_stores: int | None = None, allow_observed: bool = False) -> Plan:
     if not 1 <= len(stores) <= 12 or len({s.name for s in stores}) != len(stores):
         raise ValueError("Configure one to twelve uniquely named stores")
     if max_stores is None:
@@ -74,7 +75,7 @@ def optimize(items: list[Item], stores: list[Store], offers: list[Offer], coupon
     by_store: dict[tuple[str, str], Pick] = {}
     for item in items:
         for store in stores:
-            matches = [p for offer in offers if (p := candidate(item, offer, store, coupons)) is not None]
+            matches = [p for offer in offers if (p := candidate(item, offer, store, coupons, allow_observed=allow_observed)) is not None]
             if matches:
                 by_store[item.key, store.name] = min(matches, key=lambda p: (p.effective_cost, p.checkout, p.offer.product))
     best = None

@@ -20,13 +20,31 @@ class PriceProvider(Protocol):
 
 class CatalogProvider:
     """Use user-entered observations or an authorized exported price catalog."""
-    def __init__(self, store: Store, path: Path):
+    def __init__(self, store: Store, path: Path, *, max_age_hours=None, now=None):
+        if max_age_hours is not None and (type(max_age_hours) is not int or not 1 <= max_age_hours <= 168):
+            raise ValueError("Catalog freshness must be 1–168 hours")
+        self.max_age = timedelta(hours=max_age_hours) if max_age_hours is not None else None
+        self.now = now or (lambda: datetime.now(timezone.utc))
         with path.open(encoding="utf-8-sig", newline="") as file:
             self.offers = [offer_from_row(row, store.name) for row in csv.DictReader(file)
-                           if row["store"] == store.name and row["location"] == store.location]
+                           if row["store"] == store.name and row["location"] == store.location and row.get("price", "").strip()]
 
     def search(self, item: Item) -> list[Offer]:
-        return [offer for offer in self.offers if offer.item_key == item.key]
+        offers = [offer for offer in self.offers if offer.item_key == item.key]
+        if self.max_age is None:
+            return offers
+        now = self.now()
+        latest = {}
+        for offer in offers:
+            stamp = datetime.fromisoformat(offer.observed_at.replace("Z", "+00:00"))
+            if not now - self.max_age <= stamp <= now + timedelta(minutes=5):
+                continue
+            key = (offer.product, offer.package_quantity, offer.unit)
+            # Prefer the newest observation; at equal timestamps be conservative.
+            rank = (stamp, not offer.available, offer.price)
+            if key not in latest or rank > latest[key][0]:
+                latest[key] = (rank, offer)
+        return [offer for _, offer in latest.values()]
 
 
 class NoRedirect(HTTPRedirectHandler):

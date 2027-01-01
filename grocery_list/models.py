@@ -80,6 +80,7 @@ class Offer:
     available: bool
     observed_at: str
     source: str
+    observed_only: bool = False
 
     def __post_init__(self):
         if not self.item_key or not self.store or not self.product or not self.source:
@@ -100,6 +101,7 @@ class Store:
     location: str
     nonperishable_only: bool = False
     rewards_percent: Decimal = Decimal(0)
+    reward_name: str = ""
 
 
 @dataclass(frozen=True)
@@ -110,6 +112,7 @@ class Coupon:
     fixed_cents: int = 0
     percent: Decimal = Decimal(0)
     max_packages: int = 1
+    product: str = ""
 
 
 def read_items(path: Path) -> list[Item]:
