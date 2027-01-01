@@ -4,6 +4,7 @@ import argparse
 import csv
 import re
 import sys
+import sqlite3
 from pathlib import Path
 from urllib.error import URLError
 
@@ -232,7 +233,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         return args.run(args)
-    except (OSError, ValueError, TypeError, KeyError) as exc:
+    except (OSError, ValueError, TypeError, KeyError, sqlite3.Error) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
 

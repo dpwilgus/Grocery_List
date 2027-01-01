@@ -79,7 +79,11 @@ class OpenPricesProvider:
                 raise ValueError("Observation response too large")
             payload = json.loads(raw)
             valid = []
+            if not isinstance(payload, dict) or not isinstance(payload.get("items"), list):
+                raise ValueError("Malformed Open Prices response")
             for row in payload["items"]:
+                if not isinstance(row, dict):
+                    raise ValueError("Malformed Open Prices row")
                 # Explicit product code, exact location, positive currency & price,
                 # unit price only (no inferred weight, coupon, or multibuy).
                 if (row.get("location_id") != self.location_id or row.get("product_code") != code

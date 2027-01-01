@@ -95,3 +95,45 @@ class PriceWorkflowTests(unittest.TestCase):
                            dict(store="Market",item_key="rice",description="live",percent="10",starts="2026-12-31",expires="2026-12-31")]}))
             _,_,coupons,_=load_config(path,as_of=date(2026,12,31))
             self.assertEqual([c.description for c in coupons],["live"])
+
+    def test_manual_key_round_trip(self):
+        from grocery_list.__main__ import write_csv
+        item = Item("+rice", "Rice", Decimal(2), "lb", False)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"prices.csv"
+            row = list(manual_rows([item], [self.store])[0])
+            row[4:10] = [2,"lb","3.50","true","2026-12-31T12:00:00Z","manual"]
+            write_csv(path,FIELDS,[row])
+            self.assertEqual(CatalogProvider(self.store,path).search(item)[0].price,350)
+            self.assertIn("key:+rice",path.read_text())
+
+    def test_blank_newer_quote_supersedes_old_price(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"prices.csv"
+            with path.open("w",newline="") as f:
+                w=csv.writer(f)
+                w.writerow(FIELDS)
+                w.writerows([
+                    ("Market","Location","rice","Rice",2,"lb",3,"true","2026-12-30T12:00:00Z","manual",""),
+                    ("Market","Location","rice","Rice",2,"lb","","false","2026-12-31T00:00:00Z","manual","")])
+            provider=CatalogProvider(self.store,path,max_age_hours=48,now=lambda:datetime(2026,12,31,12,tzinfo=timezone.utc))
+            self.assertEqual(provider.search(self.item),[])
+
+    def test_malformed_open_prices_rows_report_warning(self):
+        from grocery_list.__main__ import collect_offers
+        class Opener:
+            def open(self, req, timeout):
+                return io.BytesIO(b'{"items":[null]}')
+        with patch("grocery_list.open_prices._last_request",None), patch("grocery_list.open_prices._blocked",False):
+            p=OpenPricesProvider(self.store,12,{"rice":[{"code":"012345678901","product":"Rice","package_quantity":"2","unit":"lb"}]},"test@example.invalid",opener=Opener())
+            errors=[]
+            self.assertEqual(collect_offers([self.item],[self.store],{"Market":p},errors),[])
+            self.assertEqual(len(errors),1)
+
+    def test_invalid_history_database_cli(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"bad.db"
+            path.write_text("invalid database")
+            self.assertEqual(main(["price-history","--db",str(path),"--output",str(Path(tmp)/"out.csv")]),2)
+            path.write_bytes(b"")
+            self.assertEqual(main(["price-history","--db",str(path),"--output",str(Path(tmp)/"out.csv")]),2)
