@@ -31,14 +31,51 @@ Sales tax, shipping, delivery fees, subscriptions, fuel points, price-matching a
 
 ### Coupons and credit cards
 
-Copy the demo store config into ignored `private/` and replace example values with your own. Set `rewards_percent` per store to your applicable, verified card's rewards rate (0–100). Coupons use `store`, `item_key`, `description`, either `fixed_per_package` or `percent`, and `max_packages`. Only one applicable coupon is used for each item; coupon availability, expiry, loyalty membership, redemption requirements, product matching and credit-card reward caps must be verified before entry. Rewards are an estimate and not money removed at checkout. Do not enter any card numbers or account credentials.
+Copy the demo store config into ignored `private/` and replace example values with your own. Set `rewards_percent` per store to your applicable, verified card's rewards rate (0–100). Coupons use `store`, `item_key`, `description`, either `fixed_per_package` or `percent`, and `max_packages`. Optional `product` requires an exact package product name; `starts` and `expires` (YYYY-MM-DD) enforce dates, and `reward_name` identifies a store's chosen card program. Only one applicable coupon is used for each item; coupon availability, expiry, loyalty membership, redemption requirements, product matching and credit-card reward caps must be verified before entry. Rewards are an estimate and not money removed at checkout. Do not enter any card numbers or account credentials.
 
 ## Price providers
 
-A store adapter implements `search(item) -> list[Offer]`. Two adapters exist:
+A store adapter implements `search(item) -> list[Offer]`. Three adapters exist:
 
-- **catalog** reads a CSV for a named store and location. Use manual observations or authorized exported data. Catalog observations are not freshness-validated; the timestamp is preserved.
+- **catalog** reads a CSV for a named store and location. Use manual observations or authorized exported data. Set `max_age_hours` (1–168) for freshness validation and newest-per-package selection. The real-use template sets 48 hours; the synthetic demo deliberately does not expire.
 - **json_api** issues an HTTPS GET to an explicitly authorized, normalized feed, passing item_key, q and location. Optional bearer token is read from a configured environment variable, not Git. Responses must contain location, currency (USD), and offers with item_key, product, package_quantity, unit, price, available, observed_at (timezone-aware ISO datetime), and source. It bounds request size, sets a timeout and request delay, rejects redirects, ignores mismatched/stale quotes, and reports failures instead of inventing prices. Default freshness is 24 hours. It is not a drop-in adapter for arbitrary retailers.
+
+- **open_prices** issues a GET to [Open Food Facts Open Prices](https://prices.openfoodfacts.org/api/docs), using an explicitly verified store location ID and exact product UPC/GTIN mapping. It returns recent, USD, non-discounted package-price observations only, **not** current retailer quotes or stock availability. By default these are excluded from optimization; use `--allow-observed` for historical estimates only. Dates, source attribution and unverified availability are preserved. Requests are bounded, throttled, and stopped on rate-limit/access denial. Coverage may be sparse. No API key is required; set an app contact in local config. Open Prices data is [ODbL-licensed](https://world.openfoodfacts.org/data), so review its terms before redistribution; the local history database excludes these observations.
+
+Example provider entry (IDs and UPC below are illustrative placeholders, not verified products/locations):
+
+```json
+{
+  "name": "Wegmans",
+  "provider": "open_prices",
+  "location": "YOUR EXACT STORE LOCATION",
+  "location_id": 123,
+  "contact": "your-contact@example.invalid",
+  "max_age_days": 14,
+  "products": {
+    "rice": [
+      {"code": "012345678901", "product": "Verified rice product", "package_quantity": "2", "unit": "lb"}
+    ]
+  }
+}
+```
+
+Find store IDs in the Open Prices location endpoint/docs; verify the exact address and location ID, then verify each barcode and package size against the product. No local location IDs, products, stock status, or prices have been pre-verified. The API response handling is tested with mock responses, not a live local store request.
+
+### Start using the seven stores with verified manual prices
+
+```bash
+mkdir -p private
+cp examples/stores_template.json private/stores.json
+cp examples/shopping_list_demo.csv private/shopping.csv
+# Edit both files: exact locations, items, rewards and any coupons.
+python3 -m grocery_list price-template --list private/shopping.csv --stores private/stores.json --output private/prices_review.csv
+# Fill the template in Numbers or another CSV editor before running:
+python3 -m grocery_list compare --list private/shopping.csv --stores private/stores.json --output reports/real-comparison --history data/prices.sqlite3
+python3 -m grocery_list price-history --db data/prices.sqlite3 --output reports/price-history.csv
+```
+
+For each confirmed package enter size, unit, price in USD, true/false availability, timezone-aware observation timestamp (e.g. `2026-12-31T10:30:00-05:00`) and source. Leave unconfirmed prices blank. Amazon perishable rows are excluded. All-store comparison CSV shows coverage and individual available quote estimates; missing quotes remain blank. This is the best result among comparable configured sources, not a guarantee of the cheapest possible local price. Only use history for sources allowing local retention; synthetic and Open Prices observations are excluded.
 
 ### Retailer roadmap
 
@@ -46,17 +83,22 @@ A store adapter implements `search(item) -> list[Offer]`. Two adapters exist:
 |---|---|
 | Wegmans | Verify authorized store-specific pricing feed or catalog export |
 | Trader Joe's | Verify regional price availability; manual observations until an authorized source is established |
-| Harris Teeter | Evaluate an approved grocery API and store-location coverage |
+| Harris Teeter | Evaluate Kroger/Harris Teeter [developer API](https://developer.kroger.com/) access and obtain explicit permission for price comparison before enabling |
 | ALDI | Verify localized catalog/partner data access |
-| Walmart | Evaluate appropriate consumer/affiliate pricing access; marketplace seller APIs are not assumed to be consumer store prices |
+| Walmart | Verify comparison rights and localized price access; [affiliate API](https://affiliates.walmart.com/) is not assumed authorized for this use |
 | Target | Verify approved price feed and location/fulfillment coverage |
-| Amazon | Evaluate approved product-price API for shelf-stable products only |
+| Amazon | Evaluate [Amazon Creators API](https://affiliate-program.amazon.com/creatorsapi) eligibility and comparison/use terms for shelf-stable items only |
 
 Do not bypass website controls, automate private endpoints without permission, or treat search snippets as confirmed checkout prices. Some stores may not provide programmatic access; manual price CSV remains the fallback. Store location, shipping/pickup mode, loyalty pricing, product matching, source timestamps, rate limits and applicable API terms must be validated before each integration is enabled.
 
 ## Meal planning
 
-The included three original, vegetable-forward recipes demonstrate portions, cook times, ingredients and simple preparation. Recipe selections can be scaled and consolidated into a shopping CSV. Pantry staples (oil, spices, seasonings) should be checked separately. Future work: more original recipes, ingredient reuse, pantry deductions, dietary and allergen preferences, price-based suggestions, servings, weekly menus and editable meal plans.
+The included three original, vegetable-forward recipes demonstrate portions, cook times, ingredients and simple preparation. Rank recipes with complete ingredient quotes by estimated basket cost; missing quotes never become zero-dollar meals. The same ingredient is queried once per store across all eligible recipes.
+
+```bash
+python3 -m grocery_list suggest --stores examples/stores_demo.json --servings 2 --max-minutes 40 --output reports/meal-costs.csv
+```
+ Recipe selections can be scaled and consolidated into a shopping CSV. Pantry staples (oil, spices, seasonings) should be checked separately. Future work: more original recipes, ingredient reuse, pantry deductions, dietary and allergen preferences, weekly menus and editable meal plans.
 
 ## Roadmap
 
@@ -65,7 +107,10 @@ The included three original, vegetable-forward recipes demonstrate portions, coo
 - [ ] Add individually tested live adapters with accurate product matching, freshness and failures.
 - [ ] Add rule-based coupons, card- and category-specific reward programs and opt-in cash-back caps.
 - [ ] Add optional simple shopping and meal-planning UI.
-- [ ] Persist historical price observations locally to recognize price trends.
+- [x] Persist opt-in authorized/manual price observations locally and export history.
+- [x] Add comparison coverage, dated/product-specific coupons and price-ranked recipe suggestions.
+- [x] Add optional exact-location Open Prices historical estimates (not live retailer inventory).
+- [ ] Add price trend visualizations.
 
 ## Privacy
 
